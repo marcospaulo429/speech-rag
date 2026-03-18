@@ -13,12 +13,14 @@ class AudioPreprocessor:
         self,
         target_sample_rate: int = 16000,
         max_length_seconds: float = 60.0, # Increased to 60s for Spoken-SQuAD
-        normalize: bool = True
+        normalize: bool = True,
+        trim_pad_to_max_length: bool = True
     ):
         self.target_sample_rate = target_sample_rate
         self.max_length_seconds = max_length_seconds
         self.max_length_samples = int(max_length_seconds * target_sample_rate)
         self.normalize = normalize
+        self.trim_pad_to_max_length = trim_pad_to_max_length
     
     def load_audio(self, audio_path: str) -> Tuple[torch.Tensor, int]:
         """Load audio file safely."""
@@ -78,8 +80,11 @@ class AudioPreprocessor:
         # 2. Resample
         waveform = self.resample(waveform, sr)
         
-        # 3. Trim/Pad
-        waveform = self.trim_or_pad(waveform)
+        # 3. Trim/Pad (optional; prefer letting model processor pad/mask)
+        if self.trim_pad_to_max_length:
+            waveform = self.trim_or_pad(waveform)
+        else:
+            waveform = waveform.squeeze(0) if waveform.dim() == 2 else waveform
         
         # 4. Normalize
         if self.normalize:

@@ -120,7 +120,7 @@ class Trainer:
         
         for batch_idx, batch in enumerate(progress_bar):
             # Move to device
-            audio = batch["audio"].to(self.device)
+            audio = batch["audio"]
             # Texts are usually a list of strings, so we don't .to(device) them directly
             # The TextEncoder handles tokenization and device movement internally
             texts = batch["text"]
@@ -280,7 +280,7 @@ class Trainer:
         with torch.no_grad():
             for batch in tqdm(dataloader, desc="Validation"):
                 # Move to device
-                audio = batch["audio"].to(self.device)
+                audio = batch["audio"]
                 texts = batch["text"]
                 
                 # Forward pass

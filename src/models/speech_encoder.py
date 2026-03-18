@@ -134,41 +134,27 @@ class SpeechEncoder(nn.Module):
         if device is None:
             device = next(self.model.parameters()).device
         
-        # Handle batch input
+        # Normalize into a list of 1D waveforms (variable length)
+        waveforms_1d: List[torch.Tensor] = []
+
         if isinstance(audio, list):
-            # Preprocess each audio
-            waveforms = []
             for a in audio:
-                wav = self.preprocess_audio(a)
-                waveforms.append(wav)
-            
-            # Pad to same length
-            max_len = max(w.shape[0] for w in waveforms)
-            padded = []
-            for w in waveforms:
-                pad_len = max_len - w.shape[0]
-                padded_w = torch.nn.functional.pad(w, (0, pad_len))
-                padded.append(padded_w)
-            waveform = torch.stack(padded).to(device)
+                waveforms_1d.append(self.preprocess_audio(a))
+        elif isinstance(audio, torch.Tensor) and audio.dim() == 2:
+            # Treat as batch of waveforms: (batch, samples)
+            for i in range(audio.shape[0]):
+                waveforms_1d.append(self.preprocess_audio(audio[i]))
         else:
-            waveform = self.preprocess_audio(audio).unsqueeze(0).to(device)
-        
-        # Process with HuBERT processor
-        # Ensure waveform is numpy array for processor
-        if isinstance(waveform, torch.Tensor):
-            waveform_np = waveform.cpu().numpy()
-        else:
-            waveform_np = waveform
-        
-        # Handle batch dimension
-        if len(waveform_np.shape) == 1:
-            waveform_np = waveform_np.reshape(1, -1)
-        
+            waveforms_1d.append(self.preprocess_audio(audio))
+
+        # Convert to list of numpy arrays for the processor.
+        waveform_np_list = [w.detach().cpu().numpy() for w in waveforms_1d]
+
         inputs = self.processor(
-            waveform_np,
+            waveform_np_list,
             sampling_rate=self.target_sample_rate,
             return_tensors="pt",
-            padding=True
+            padding=True,
         ).to(device)
         
         # Encode

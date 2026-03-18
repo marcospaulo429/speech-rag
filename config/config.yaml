@@ -69,9 +69,26 @@ generation:
   device: null
   
 data:
-  dataset_name: "SpokenSQuAD"
+  # Dataset selector (pipeline de treino)
+  # Opções:
+  # - "spoken_squad": dataset local (JSON + WAV) no formato atual
+  # - "voxpopuli": Hugging Face `facebook/voxpopuli`
+  dataset: "voxpopuli"
+  dataset_name: "SpokenSQuAD"  # legado (mantido por compatibilidade)
   sample_rate: 16000
   max_audio_length: 60.0
+
+  # VoxPopuli (Hugging Face) options
+  voxpopuli:
+    language: "en"
+    # Quando `use_full_splits=false`, usaremos apenas o split `validation` (dev)
+    # e pegaremos só os primeiros `dev_subset_size` exemplos (smoke-test).
+    dev_subset_size: 200
+    streaming: true
+    use_full_splits: false
+    # Transcript: em muitos exemplos `raw_text` vem vazio; fazemos fallback
+    # para `normalized_text`.
+    text_preference: "raw_then_normalized"
   
 paths:
   data_dir: "/home/marcos-paulo/Documentos/speech-rag/src/data"

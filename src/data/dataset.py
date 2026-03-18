@@ -79,25 +79,17 @@ def speech_collate_fn(batch: List[Dict]) -> Dict[str, torch.Tensor]:
     if not batch:
         return None
     
+    # Keep variable-length audio as a list; padding/masks should be handled
+    # by the speech model processor (e.g., Wav2Vec2Processor) to preserve
+    # true lengths.
     audios = [item["audio"] for item in batch]
     texts = [item["text"] for item in batch]
-    queries = [item["query"] for item in batch]
-    
-    # Pad Audios
-    lengths = torch.tensor([audio.shape[0] for audio in audios])
-    max_len = lengths.max().item()
-    
-    padded_audios = torch.zeros(len(audios), max_len)
-    attention_masks = torch.zeros(len(audios), max_len)
-    
-    for i, audio in enumerate(audios):
-        end = audio.shape[0]
-        padded_audios[i, :end] = audio
-        attention_masks[i, :end] = 1
+    queries = [item.get("query") for item in batch]
+    ids = [item.get("id") for item in batch]
         
     return {
-        "audio": padded_audios,
-        "attention_mask": attention_masks,
+        "audio": audios,
         "text": texts,
-        "query": queries
+        "query": queries,
+        "id": ids,
     }

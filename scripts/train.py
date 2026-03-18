@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from src.models import TextEncoder, SpeechEncoder, SpeechAdapter
 # Added speech_collate_fn import
-from src.data import SpeechDataset, speech_collate_fn
+from src.data import SpeechDataset, speech_collate_fn, VoxPopuliDataset, VoxPopuliConfig
 from src.training import Trainer, DistillationLoss
 
 
@@ -92,49 +92,96 @@ def main():
     print(f"Speech hidden dim: {speech_hidden_dim}")
     print(f"Adapter parameters: {sum(p.numel() for p in adapter.parameters()):,}")
     
-    # --- LOAD DATASETS (UPDATED) ---
+    # --- LOAD DATASETS ---
     print("Loading datasets...")
-    
-    # Get data root from config, default to local 'data' folder
-    data_root = config["paths"].get("data_dir", "data")
-    
-    # 1. Training Set
-    # Maps to: data/spoken_train-v1.1.json AND data/train_wav
-    train_metadata = os.path.join(data_root, "spoken_train-v1.1.json")
-    train_audio_dir = os.path.join(data_root, "train_wav")
-    
-    if not os.path.exists(train_metadata) or not os.path.exists(train_audio_dir):
-        raise FileNotFoundError(
-            f"Training data not found at {train_metadata} or {train_audio_dir}"
-        )
 
-    train_dataset = SpeechDataset(
-        metadata_path=train_metadata,
-        audio_dir=train_audio_dir,
-        sample_rate=config["data"]["sample_rate"],
-        max_audio_length=config["data"]["max_audio_length"]
-    )
-    print(f"Training dataset size: {len(train_dataset)}")
+    dataset_kind = (config.get("data", {}).get("dataset") or "spoken_squad").lower()
 
-    # 2. Validation Set
-    # Maps to: data/spoken_test-v1.1.json AND data/dev_wav
-    val_dataset = None
-    val_metadata = os.path.join(data_root, "spoken_test-v1.1.json")
-    val_audio_dir = os.path.join(data_root, "dev_wav")
+    if dataset_kind == "voxpopuli":
+        vp_cfg = config.get("data", {}).get("voxpopuli", {}) or {}
+        language = vp_cfg.get("language", "en")
+        streaming = bool(vp_cfg.get("streaming", True))
+        use_full_splits = bool(vp_cfg.get("use_full_splits", False))
+        dev_subset_size = vp_cfg.get("dev_subset_size", 200)
 
-    if os.path.exists(val_metadata) and os.path.exists(val_audio_dir):
-        try:
-            val_dataset = SpeechDataset(
-                metadata_path=val_metadata,
-                audio_dir=val_audio_dir,
-                sample_rate=config["data"]["sample_rate"],
-                max_audio_length=config["data"]["max_audio_length"]
+        if use_full_splits:
+            train_dataset = VoxPopuliDataset(
+                VoxPopuliConfig(
+                    language=language,
+                    split="train",
+                    streaming=streaming,
+                    limit=None,
+                    target_sample_rate=int(config["data"]["sample_rate"]),
+                )
             )
-            print(f"Validation dataset size: {len(val_dataset)}")
-        except Exception as e:
-            print(f"Could not load validation dataset: {e}")
+            val_dataset = VoxPopuliDataset(
+                VoxPopuliConfig(
+                    language=language,
+                    split="validation",
+                    streaming=streaming,
+                    limit=None,
+                    target_sample_rate=int(config["data"]["sample_rate"]),
+                )
+            )
+        else:
+            # Smoke-test: use only `validation` (dev) and take first N examples.
+            train_dataset = VoxPopuliDataset(
+                VoxPopuliConfig(
+                    language=language,
+                    split="validation",
+                    streaming=streaming,
+                    limit=int(dev_subset_size) if dev_subset_size is not None else 200,
+                    target_sample_rate=int(config["data"]["sample_rate"]),
+                )
+            )
+            val_dataset = None
+
+        print(f"VoxPopuli train dataset size: {len(train_dataset)}")
+        if val_dataset is not None:
+            print(f"VoxPopuli validation dataset size: {len(val_dataset)}")
+        else:
+            print("VoxPopuli validation dataset: skipped (smoke-test mode).")
     else:
-        print(f"Warning: Validation data not found at {val_audio_dir}. Skipping validation.")
+        # Default: local Spoken-SQuAD style dataset (JSON + WAV folders)
+        data_root = config["paths"].get("data_dir", "data")
+
+        # 1. Training Set
+        train_metadata = os.path.join(data_root, "spoken_train-v1.1.json")
+        train_audio_dir = os.path.join(data_root, "train_wav")
+
+        if not os.path.exists(train_metadata) or not os.path.exists(train_audio_dir):
+            raise FileNotFoundError(
+                f"Training data not found at {train_metadata} or {train_audio_dir}"
+            )
+
+        train_dataset = SpeechDataset(
+            metadata_path=train_metadata,
+            audio_dir=train_audio_dir,
+            sample_rate=config["data"]["sample_rate"],
+            max_audio_length=config["data"]["max_audio_length"],
+        )
+        print(f"Training dataset size: {len(train_dataset)}")
+
+        # 2. Validation Set
+        val_dataset = None
+        val_metadata = os.path.join(data_root, "spoken_test-v1.1.json")
+        val_audio_dir = os.path.join(data_root, "dev_wav")
+
+        if os.path.exists(val_metadata) and os.path.exists(val_audio_dir):
+            try:
+                val_dataset = SpeechDataset(
+                    metadata_path=val_metadata,
+                    audio_dir=val_audio_dir,
+                    sample_rate=config["data"]["sample_rate"],
+                    max_audio_length=config["data"]["max_audio_length"],
+                )
+                print(f"Validation dataset size: {len(val_dataset)}")
+            except Exception as e:
+                print(f"Could not load validation dataset: {e}")
+        else:
+            print(
+                f"Warning: Validation data not found at {val_audio_dir}. Skipping validation."
+            )
 
     # Loss function
     loss_fn = DistillationLoss(
