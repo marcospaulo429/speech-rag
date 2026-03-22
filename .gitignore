@@ -78,3 +78,6 @@ logs/
 # OS
 .DS_Store
 Thumbs.db
+
+src/data/dev_wav
+*.wav

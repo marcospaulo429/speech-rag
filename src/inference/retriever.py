@@ -62,6 +62,13 @@ class SpeechRetriever:
         """
         print(f"Building index from {len(audio_files)} audio files...")
         
+        # Verificar se há arquivos para processar
+        if len(audio_files) == 0:
+            raise ValueError(
+                "No audio files provided. Cannot build index with 0 files. "
+                "Please check that audio files exist and paths are correct."
+            )
+        
         self.audio_paths = [str(f) for f in audio_files]
         self.audio_metadata = metadata if metadata else [{}] * len(audio_files)
         
@@ -92,6 +99,13 @@ class SpeechRetriever:
                 
                 if (i // batch_size + 1) % 10 == 0:
                     print(f"Processed {i + len(batch_files)}/{len(audio_files)} files")
+        
+        # Verificar se há embeddings antes de concatenar
+        if len(all_embeddings) == 0:
+            raise ValueError(
+                "No embeddings were created. This may indicate that all audio files "
+                "failed to load or process. Please check your audio files."
+            )
         
         # Concatenate all embeddings
         all_embeddings = np.vstack(all_embeddings).astype('float32')

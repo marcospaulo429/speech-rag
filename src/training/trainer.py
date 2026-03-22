@@ -223,6 +223,7 @@ class Trainer:
         num_epochs: int,
         batch_size: int = 16,
         save_steps: int = 1000,
+        save_every_n_epochs: int = 1,
         eval_steps: int = 500,
         resume_from: Optional[str] = None
     ):
@@ -283,9 +284,14 @@ class Trainer:
                     self.best_val_loss = val_metrics["loss"]
                     self.save_checkpoint("best_model.pt", is_best=True)
             
-            # Save checkpoint
-            if self.global_step % save_steps == 0:
+            # Save checkpoint every N epochs
+            if (epoch + 1) % save_every_n_epochs == 0:
                 self.save_checkpoint(f"checkpoint_epoch_{epoch}.pt", is_best=False)
+                print(f"Saved checkpoint for epoch {epoch}")
+            
+            # Also save based on steps (optional, can be removed if you only want epoch-based saving)
+            if self.global_step % save_steps == 0:
+                self.save_checkpoint(f"checkpoint_step_{self.global_step}.pt", is_best=False)
         
         # Final save
         self.save_checkpoint("final_checkpoint.pt", is_best=False)

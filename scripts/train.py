@@ -98,43 +98,38 @@ def main():
     # Get data root from config, default to local 'data' folder
     data_root = config["paths"].get("data_dir", "data")
     
-    # 1. Training Set
-    # Maps to: data/spoken_train-v1.1.json AND data/train_wav
-    train_metadata = os.path.join(data_root, "spoken_train-v1.1.json")
-    train_audio_dir = os.path.join(data_root, "train_wav")
+    # 1. Training Set - Usando dev_wav como treino
+    # Maps to: src/data/spoken_test-v1.1.json AND src/data/dev_wav
+    # Verificar primeiro em src/data (caminho relativo ao projeto)
+    train_metadata = "src/data/spoken_test-v1.1.json"
+    train_audio_dir = "src/data/dev_wav"
+    
+    # Fallback para caminho absoluto do config
+    if not os.path.exists(train_metadata):
+        train_metadata = os.path.join(data_root, "spoken_test-v1.1.json")
+    if not os.path.exists(train_audio_dir):
+        train_audio_dir = os.path.join(data_root, "dev_wav")
     
     if not os.path.exists(train_metadata) or not os.path.exists(train_audio_dir):
         raise FileNotFoundError(
             f"Training data not found at {train_metadata} or {train_audio_dir}"
         )
 
+    print(f"Using training metadata: {train_metadata}")
+    print(f"Using training audio dir: {train_audio_dir}")
+    
     train_dataset = SpeechDataset(
         metadata_path=train_metadata,
         audio_dir=train_audio_dir,
         sample_rate=config["data"]["sample_rate"],
-        max_audio_length=config["data"]["max_audio_length"]
+        max_audio_length=config["data"]["max_audio_length"],
+        concatenate_paragraph_audios=True  # Concatenar áudios do mesmo parágrafo
     )
     print(f"Training dataset size: {len(train_dataset)}")
 
-    # 2. Validation Set
-    # Maps to: data/spoken_test-v1.1.json AND data/dev_wav
+    # 2. Validation Set - DESABILITADO conforme solicitado
     val_dataset = None
-    val_metadata = os.path.join(data_root, "spoken_test-v1.1.json")
-    val_audio_dir = os.path.join(data_root, "dev_wav")
-
-    if os.path.exists(val_metadata) and os.path.exists(val_audio_dir):
-        try:
-            val_dataset = SpeechDataset(
-                metadata_path=val_metadata,
-                audio_dir=val_audio_dir,
-                sample_rate=config["data"]["sample_rate"],
-                max_audio_length=config["data"]["max_audio_length"]
-            )
-            print(f"Validation dataset size: {len(val_dataset)}")
-        except Exception as e:
-            print(f"Could not load validation dataset: {e}")
-    else:
-        print(f"Warning: Validation data not found at {val_audio_dir}. Skipping validation.")
+    print("Validation dataset disabled - using only training data")
 
     # Loss function
     loss_fn = DistillationLoss(
@@ -174,6 +169,7 @@ def main():
         num_epochs=config["training"]["num_epochs"],
         batch_size=config["training"]["batch_size"],
         save_steps=config["training"].get("save_steps", 1000),
+        save_every_n_epochs=config["training"].get("save_every_n_epochs", 1),
         eval_steps=config["training"].get("eval_steps", 500),
         resume_from=args.resume
     )

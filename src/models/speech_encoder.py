@@ -7,6 +7,7 @@ from transformers import HubertModel, Wav2Vec2Processor
 from typing import Union, List, Optional
 import numpy as np
 import os
+import librosa
 
 
 class SpeechEncoder(nn.Module):
@@ -71,7 +72,15 @@ class SpeechEncoder(nn.Module):
         """
         # Load audio if path provided
         if isinstance(audio, str):
-            waveform, sr = torchaudio.load(audio)
+            try:
+                # Try with soundfile backend first (more stable)
+                waveform, sr = torchaudio.load(audio, backend="soundfile")
+            except Exception:
+                # Fallback to librosa if torchaudio fails
+                waveform, sr = librosa.load(audio, sr=None, mono=False)
+                waveform = torch.from_numpy(waveform).float()
+                if len(waveform.shape) == 1:
+                    waveform = waveform.unsqueeze(0)
             sample_rate = sr
         elif isinstance(audio, np.ndarray):
             waveform = torch.from_numpy(audio).float()

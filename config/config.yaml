@@ -5,7 +5,7 @@ models:
   generator: "Qwen/Qwen-Audio-Chat"  # Qwen-Audio-Chat for response generation
   
 training:
-  batch_size: 16
+  batch_size: 32
   learning_rate: 1e-4
   num_epochs: 10
   optimizer: "adamw"
@@ -13,6 +13,7 @@ training:
   weight_decay: 0.01
   warmup_steps: 1000
   save_steps: 1000
+  save_every_n_epochs: 1  # Salvar checkpoint a cada N épocas (1 = toda época)
   eval_steps: 500
   logging_steps: 100
   
@@ -28,10 +29,10 @@ generation:
 data:
   dataset_name: "SpokenSQuAD"
   sample_rate: 16000
-  max_audio_length: 60.0
+  max_audio_length: 120.0  # Aumentado para acomodar áudios concatenados
   
 paths:
   # Use absolute path to be safe
-  data_dir: "/Users/orlow/dev/paper-audio/speech-rag/data"
-  output_dir: "/Users/orlow/dev/paper-audio/speech-rag/outputs/"
+  data_dir: "/media/marcos-paulo/f395f9db-cdb2-4e13-bdd7-a81f3e504c6a1/speech-rag/data"
+  output_dir: "/media/marcos-paulo/f395f9db-cdb2-4e13-bdd7-a81f3e504c6a1/speech-rag/outputs/"
 
